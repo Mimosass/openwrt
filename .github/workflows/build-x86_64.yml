@@ -11,6 +11,8 @@ on:
         description: '版本号（如 25.12.6-custom1）'
         required: false
   push:
+    branches:
+      - main
     tags:
       - 'v*'
 
