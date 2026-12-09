@@ -93,7 +93,7 @@ jobs:
         if: success()
         run: |
           mkdir -p out
-          cp bin/targets/x86/64/*.img.gz out/ 2>/dev/null || true
+          cp bin/targets/x86/64/*combined-efi.img.gz out/ 2>/dev/null || true
           cp bin/targets/x86/64/*.manifest out/ 2>/dev/null || true
           cp bin/targets/x86/64/sha256sums out/ 2>/dev/null || true
           cp .config out/build.config
