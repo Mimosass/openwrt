@@ -119,7 +119,7 @@ jobs:
         if: success() && (startsWith(github.ref, 'refs/tags/v') || inputs.publish_release)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('build-{0}', github.run_number) }}
+          tag_name: ${{ inputs.version || github.ref_name || format('build-{0}', github.run_number) }}
           name: iStoreOS x86_64 ${{ inputs.version || github.ref_name }}
           files: out/*
           body: |
@@ -129,8 +129,7 @@ jobs:
             - 翻墙：v2raya + xray-core
             - 组网：tailscale + luci-app-tailscale-community
             - NAS：samba4 / nfs / diskman / mergerfs / hd-idle
-            - 容器：docker + dockerman
             - 网络：pbr 策略路由 / sqm QoS / irqbalance
-            - 已剔除无线与 Modem 驱动（x86 无用）
+            - 已剔除无线、Modem、打印驱动与无关 GPU 驱动（x86 无用），不含 Docker（容器由独立 NAS 承担）
 
             刷机前务必先备份现有配置。25.12 使用 apk 包管理，与 24.10 的 opkg 不兼容。
