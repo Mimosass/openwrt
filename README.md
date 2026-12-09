@@ -1,117 +1,91 @@
-iStoreOS 是入门级的路由系统，也是入门级的 NAS 系统，
-基于原版 OpenWRT，在 ARS2 上经过长期迭代，最终开放适配到多个硬件平台
+# 定制说明（x86_64 / J4125）
 
-更多信息请参阅 https://github.com/istoreos
+自用 iStoreOS 固件源码，基于 [iStoreOS 25.12](https://github.com/istoreos/istoreos)（OpenWrt 25.12.6 / 内核 6.12），针对 x86_64 软路由定制，GitHub Actions 全量编译。
 
+## 目标硬件
 
-以下是 OpenWRT 原始的 README
---------
+- Intel Celeron J4125，8G 内存
+- 4 × Intel I226-V（2.5G 网口，`igc` 驱动）
+- 1 × 10G 网口（`atlantic` 驱动）
+- 系统盘 256M 内核分区 + 2G rootfs，数据盘 NVMe 512G + SATA 1T
 
-![OpenWrt logo](include/logo.png)
+## 与上游的差异
 
-OpenWrt Project is a Linux operating system targeting embedded devices. Instead
-of trying to create a single, static firmware, OpenWrt provides a fully
-writable filesystem with package management. This frees you from the
-application selection and configuration provided by the vendor and allows you
-to customize the device through the use of packages to suit any application.
-For developers, OpenWrt is the framework to build an application without having
-to build a complete firmware around it; for users this means the ability for
-full customization, to use the device in ways never envisioned.
+只有三处，其余与 iStoreOS 官方 `istoreos-25.12` 一致：
 
-Sunshine!
+1. `configs/istoreos-25.12-x86_64-j4125.config`
+   - 以官方 `x86_64/config.buildinfo` 为基线派生
+   - 补 `kmod-igc`：官方 25.12 的 x86 配置里没有 I226 驱动，不补则网口全哑
+   - 剔除无线（ath/mt76/rtl/iwlwifi、hostapd、wpa、wifi-scripts）、Modem/WWAN、USB 串口、打印机共 162 项
+   - 开启 `CONFIG_CCACHE=y` 加速重复编译
+2. `.github/workflows/build-x86_64.yml`：编译流水线
+3. `CUSTOM.md`：本文件
 
-## Download
+## 内置软件
 
-Built firmware images are available for many architectures and come with a
-package selection to be used as WiFi home router. To quickly find a factory
-image usable to migrate from a vendor stock firmware to OpenWrt, try the
-*Firmware Selector*.
+基础（随 iStoreOS 上游）：iStore 应用商店、quickstart 首页、argon 主题、Docker + Dockerman、Samba4、NFS、Diskman、MergerFS、hd-idle、防火墙、UPnP、DDNS、WOL、ttyd、OTA。
 
-* [OpenWrt Firmware Selector](https://firmware-selector.openwrt.org/)
+额外内置：
 
-If your device is supported, please follow the **Info** link to see install
-instructions or consult the support resources listed below.
+| 包 | 用途 |
+|---|---|
+| `v2raya` + `xray-core` + `v2ray-geodata` | 代理面板 |
+| `tailscale` + `luci-app-tailscale-community` | 组网 |
+| `pbr` | 策略路由，按域名/IP 段分流 |
+| `sqm-scripts` | QoS |
+| `irqbalance` | 多网口中断均衡 |
+| `smartmontools` | 硬盘 SMART 监控 |
 
-## 
+## 编译
 
-An advanced user may require additional or specific package. (Toolchain, SDK, ...) For everything else than simple firmware download, try the wiki download page:
+推送 `v*` tag 或手动触发 `Build iStoreOS x86_64 (J4125)` workflow：
 
-* [OpenWrt Wiki Download](https://openwrt.org/downloads)
-
-## Development
-
-To build your own firmware you need a GNU/Linux, BSD or macOS system (case
-sensitive filesystem required). Cygwin is unsupported because of the lack of a
-case sensitive file system.
-
-### Requirements
-
-You need the following tools to compile OpenWrt, the package names vary between
-distributions. A complete list with distribution specific packages is found in
-the [Build System Setup](https://openwrt.org/docs/guide-developer/build-system/install-buildsystem)
-documentation.
-
-```
-binutils bzip2 diff find flex gawk gcc-6+ getopt grep install libc-dev libz-dev
-make4.1+ perl python3.7+ rsync subversion unzip which
+```bash
+git tag v25.12.6-custom1 && git push origin v25.12.6-custom1
 ```
 
-### Quickstart
+产物为 `bin/targets/x86/64/istoreos-x86-64-generic-squashfs-combined*.img.gz`，从 Actions artifact 或 Release 下载。
 
-1. Run `./scripts/feeds update -a` to obtain all the latest package definitions
-   defined in feeds.conf / feeds.conf.default
+本地编译：
 
-2. Run `./scripts/feeds install -a` to install symlinks for all obtained
-   packages into package/feeds/
+```bash
+./scripts/feeds update -a && ./scripts/feeds install -a
+cp configs/istoreos-25.12-x86_64-j4125.config .config
+make defconfig && make -j$(nproc) download && make -j$(nproc) V=s
+```
 
-3. Run `make menuconfig` to select your preferred configuration for the
-   toolchain, target system & firmware packages.
+## 增删软件包
 
-4. Run `make` to build your firmware. This will download all sources, build the
-   cross-compile toolchain and then cross-compile the GNU/Linux kernel & all chosen
-   applications for your target system.
+改 `configs/istoreos-25.12-x86_64-j4125.config` 里的 `CONFIG_PACKAGE_xxx=y`，或：
 
-### Related Repositories
+```bash
+cp configs/istoreos-25.12-x86_64-j4125.config .config
+make menuconfig          # 图形界面挑选
+make defconfig           # 归约依赖
+cp .config configs/istoreos-25.12-x86_64-j4125.config
+```
 
-The main repository uses multiple sub-repositories to manage packages of
-different categories. All packages are installed via the OpenWrt package
-manager called `opkg`. If you're looking to develop the web interface or port
-packages to OpenWrt, please find the fitting repository below.
+25.12 使用 **apk** 包管理器，24.10 及更早的 ipk 插件不能直接装，需要 apk 版本。
 
-* [LuCI Web Interface](https://github.com/openwrt/luci): Modern and modular
-  interface to control the device via a web browser.
+## Tailscale 更新
 
-* [OpenWrt Packages](https://github.com/openwrt/packages): Community repository
-  of ported packages.
+```bash
+apk update && apk upgrade tailscale
+```
 
-* [OpenWrt Routing](https://github.com/openwrt/routing): Packages specifically
-  focused on (mesh) routing.
+`kmod-tun` 与内核版本绑定，只有跨内核大版本（25.12 → 26.x）才需要重刷固件。
 
-* [OpenWrt Video](https://github.com/openwrt/video): Packages specifically
-  focused on display servers and clients (Xorg and Wayland).
+## 刷机
 
-## Support Information
+1. 备份：iStore 维护页「系统备份」+ 已安装列表导出 + 后台「备份/升级」下载配置
+2. 25.12 与 24.10 包管理器不兼容，**不支持保留配置升级**；跨版本只能保留配置文件，软件包需重装
+3. 写盘：`dd` 到 U 盘或直接写入系统盘，或用后台固件升级页
+4. 首次启动默认 `http://192.168.100.1`
 
-For a list of supported devices see the [OpenWrt Hardware Database](https://openwrt.org/supported_devices)
+## 同步上游
 
-### Documentation
-
-* [Quick Start Guide](https://openwrt.org/docs/guide-quick-start/start)
-* [User Guide](https://openwrt.org/docs/guide-user/start)
-* [Developer Documentation](https://openwrt.org/docs/guide-developer/start)
-* [Technical Reference](https://openwrt.org/docs/techref/start)
-
-### Support Community
-
-* [Forum](https://forum.openwrt.org): For usage, projects, discussions and hardware advise.
-* [Support Chat](https://webchat.oftc.net/#openwrt): Channel `#openwrt` on **oftc.net**.
-
-### Developer Community
-
-* [Bug Reports](https://bugs.openwrt.org): Report bugs in OpenWrt
-* [Dev Mailing List](https://lists.openwrt.org/mailman/listinfo/openwrt-devel): Send patches
-* [Dev Chat](https://webchat.oftc.net/#openwrt-devel): Channel `#openwrt-devel` on **oftc.net**.
-
-## License
-
-OpenWrt is licensed under GPL-2.0
+```bash
+git remote add upstream https://github.com/istoreos/istoreos.git
+git fetch upstream istoreos-25.12
+git merge upstream/istoreos-25.12
+```
